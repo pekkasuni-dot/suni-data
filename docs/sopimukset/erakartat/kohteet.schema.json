@@ -43,7 +43,7 @@
             },
             "nimi": { "type": "string" },
             "src": { "type": "string", "pattern": "^(osm(\\+lipas)?(\\+era)?|lipas(\\+era)?|era)$" },
-            "osm": { "type": "string", "pattern": "^[nwr][0-9]+$" },
+            "osm": { "type": "string", "pattern": "^[nwra][0-9]+$" },
             "lipas": { "type": ["integer", "string"] },
             "era": { "type": "string", "pattern": "^https?://" },
             "www": { "type": "string", "pattern": "^https?://" },

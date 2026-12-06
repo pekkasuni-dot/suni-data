@@ -15,7 +15,7 @@ GeoJSON `FeatureCollection`, juuressa `schema`, `attribution`, `features`. Jokai
 | `laji` | kyllä | luettelo | `autiotupa`, `varaustupa`, `paivatupa`, `kota`, `laavu`, `katos`, `tulipaikka`, `lintutorni`, `nakotorni`. Uusi laji = rikkova muutos. |
 | `nimi` | kyllä | merkkijono | Voi olla tyhjä. |
 | `src` | kyllä | merkkijono | Lähteet: `osm`, `lipas`, `era` yhdistettynä `+`:lla (esim. `osm+lipas+era`). |
-| `osm` | – | `n123` / `w123` / `r123` | OSM-tunniste. |
+| `osm` | – | `n123` / `w123` / `r123` / `a123` | OSM-tunniste (osmium type_id; `a` = alueeksi muunnettu tie tai relaatio). |
 | `lipas` | – | luku | Lipas-tunniste. |
 | `era` | – | URL | Eräluvat.fi-varaussivu (ei päivity 5.11.2026 jälkeen). |
 | `www` | – | URL | Tarkistettu toimivaksi julkaisuhetkellä (kuolleet poistettu). |
