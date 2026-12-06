@@ -30,13 +30,19 @@ def load_schema(path: Path) -> dict:
 
 
 def errors(schema: dict, data) -> list[str]:
+    """Enintään MAX_ERR virhettä + yhteenveto virhetyypeittäin (kenttä ilman indeksejä, sääntö), jos niitä on enemmän."""
+    from collections import Counter
+
     v = jsonschema.Draft202012Validator(schema)
-    out = []
-    for e in sorted(v.iter_errors(data), key=lambda e: list(e.absolute_path)):
-        where = "/".join(str(p) for p in e.absolute_path) or "(juuri)"
-        out.append(f"{where}: {e.message[:300]}")
-        if len(out) >= MAX_ERR:
-            break
+    out, kinds, total = [], Counter(), 0
+    for e in sorted(v.iter_errors(data), key=lambda e: [str(p) for p in e.absolute_path]):
+        total += 1
+        kinds["/".join("*" if isinstance(p, int) else str(p) for p in e.absolute_path) + " (" + str(e.validator) + ")"] += 1
+        if len(out) < MAX_ERR:
+            where = "/".join(str(p) for p in e.absolute_path) or "(juuri)"
+            out.append(f"{where}: {e.message[:300]}")
+    if total > len(out):
+        out.append(f"yhteensä {total} virhettä: " + "; ".join(f"{k} x{n}" for k, n in kinds.most_common(10)))
     return out
 
 

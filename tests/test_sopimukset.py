@@ -102,6 +102,21 @@ class Sopimukset(unittest.TestCase):
         del m["schema"]
         self.assertTrue(tarkista.errors(schema("paketit"), m))
 
+    def test_osm_alue_tunniste(self):
+        # osmium --add-unique-id=type_id: polygoniksi muunnettu tie/relaatio saa etuliitteen a (ajo 6.12.2026)
+        fc = sample_kohteet()
+        fc["features"][0]["properties"]["osm"] = "a91485856"
+        self.assertValid("kohteet", fc)
+
+    def test_virheiden_yhteenveto(self):
+        fc = sample_kohteet()
+        fc["features"] = fc["features"] * 10
+        for f in fc["features"]:
+            f["properties"]["osm"] = "x1"
+        errs = tarkista.errors(schema("kohteet"), fc)
+        self.assertEqual(len(errs), tarkista.MAX_ERR + 1)
+        self.assertIn("features/*/properties/osm (pattern) x", errs[-1])
+
     def test_uusi_kentta_ei_riko(self):
         fc = sample_kohteet()
         fc["features"][0]["properties"]["uusi"] = 1
