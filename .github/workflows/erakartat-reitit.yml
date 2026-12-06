@@ -10,7 +10,7 @@ on:
     - cron: '41 3 * * 1'
   push:
     branches: [main]
-    paths: ['erakartat/routes.py', 'erakartat/linkcheck.py', 'docs/sopimukset/erakartat/reitit.schema.json',
+    paths: ['erakartat/routes.py', 'tools/lataa-osm.sh', 'erakartat/linkcheck.py', 'docs/sopimukset/erakartat/reitit.schema.json',
             '.github/workflows/erakartat-reitit.yml']
 
 permissions:
@@ -50,7 +50,7 @@ jobs:
 
       - name: OSM (Geofabrik Suomi) ja reittien poiminta
         run: |
-          curl -sSfL --retry 3 -o finland.osm.pbf https://download.geofabrik.de/europe/finland-latest.osm.pbf
+          tools/lataa-osm.sh finland.osm.pbf
           osmium tags-filter finland.osm.pbf r/route=hiking -o hiking.osm.pbf --overwrite
           ls -la hiking.osm.pbf
 
