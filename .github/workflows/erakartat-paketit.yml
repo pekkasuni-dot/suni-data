@@ -1,0 +1,166 @@
+name: Eräkartat – retkialuepaketit (kansallispuistot → R2)
+
+# Hakee kansallispuistojen, luonnonpuistojen ja erämaiden rajaukset SYKEn avoimesta WFS-rajapinnasta (Metsähallituksen
+# aineisto), tekee jokaisesta PMTiles-paketin (z0-14, rajauksen mukaan) Protomapsin päivittäisestä buildista ja vie ne
+# R2-säilöön erakartat-data polkuun v1/packages/ sekä manifestin v1/packages/manifest.json (sopimus
+# suni.erakartat.paketit/1). Aja tämän jälkeen aina "Eräkartat – korkeusdata" (manifesti ei sisällä dem-kenttiä).
+# Siirretty Karttasovelluksen packages.yml:stä (päätös 126). Vain käsin, julkaisu vain mainista. Kesto ~1-2 h.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Vain pakettilista ja kokoarviot (ei vientiä)'
+        type: boolean
+        default: true
+      only:
+        description: 'Vain nämä pakettitunnukset (pilkuilla), tyhjä = kaikki'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erakartat-manifesti
+  cancel-in-progress: false
+
+env:
+  BUCKET: ${{ vars.ERAKARTAT_R2_BUCKET || 'erakartat-data' }}
+  PREFIX: v1
+  PUBLIC: ${{ vars.ERAKARTAT_DATA_URL || 'https://erakartat-data.suniapps.com' }}
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: pip install -q -r requirements.txt
+
+      - name: Asenna go-pmtiles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O pmtiles.tgz
+          tar xzf pmtiles.tgz pmtiles
+          ./pmtiles version
+
+      - name: Etsi uusin build
+        id: build
+        run: |
+          for i in $(seq 0 10); do
+            d=$(date -u -d "-$i day" +%Y%m%d)
+            if curl -sfI "https://build.protomaps.com/$d.pmtiles" >/dev/null; then
+              echo "url=https://build.protomaps.com/$d.pmtiles" >> "$GITHUB_OUTPUT"
+              echo "date=$d" >> "$GITHUB_OUTPUT"
+              echo "Build: $d"; exit 0
+            fi
+          done
+          echo "Buildia ei löytynyt" >&2; exit 1
+
+      - name: Hae kansallispuistojen rajaukset (SYKE, Metsähallituksen aineisto)
+        run: |
+          set -uo pipefail
+          # Valtion omistamat luonnonsuojelualueet (SYKE INSPIRE WFS); kansallispuistot: tyyppilyhenne KPU/KPM
+          B="https://paikkatiedot.ymparisto.fi/geoserver/inspire_ps/wfs"
+          T="inspire_ps:PS.ProtectedSitesValtionOmistamaLuonnonsuojelualue"
+          ok=0
+          for i in 1 2 3; do
+            code=$(curl -sS --max-time 300 -G "$B" --data-urlencode "service=WFS" --data-urlencode "version=2.0.0" --data-urlencode "request=GetFeature" --data-urlencode "typeNames=$T" --data-urlencode "outputFormat=application/json" --data-urlencode "srsName=EPSG:4326" --data-urlencode "cql_filter=tyyppilyhenne IN ('KPU','KPM') OR nimi ILIKE '%luonnonpuisto%'" -o syke.json -w '%{http_code}' || true)
+            n=$(python3 -c "import json;print(len(json.load(open('syke.json')).get('features',[])))" 2>/dev/null || echo 0)
+            echo "::notice::SYKE WFS HTTP $code, kohteita $n"
+            if [ "$code" = "200" ] && [ "$n" -gt 0 ]; then ok=1; break; fi
+            sleep 20
+          done
+          [ "$ok" = 1 ] || { echo "::error::SYKEn WFS ei antanut tuloksia"; exit 1; }
+          # Erämaa-alueet (omana tasonaan samassa rajapinnassa); epäonnistuminen ei estä muita paketteja
+          curl -sS --max-time 300 -G "$B" --data-urlencode "service=WFS" --data-urlencode "version=2.0.0" --data-urlencode "request=GetFeature" --data-urlencode "typeNames=inspire_ps:PS.ProtectedSitesEramaaAlue" --data-urlencode "outputFormat=application/json" --data-urlencode "srsName=EPSG:4326" -o eramaa.json || true
+          python3 - <<'PY'
+          import json
+          try:
+              a = json.load(open("syke.json")); b = json.load(open("eramaa.json"))
+              a["features"] += b.get("features", [])
+              json.dump(a, open("syke.json", "w"))
+              print("::notice::Erämaita mukana: " + str(len(b.get("features", []))))
+          except Exception as e:
+              print("::warning::Erämaita ei saatu: " + str(e))
+          PY
+          python3 erakartat/packages.py syke syke.json > packages.json
+          python3 erakartat/packages.py regions packages.json regions
+          echo "::notice::Pakettien määrä: $(python3 -c "import json;p=json.load(open('packages.json'));print(len(p), ', '.join(x['id'] for x in p))")"
+
+      - name: Tee paketit
+        env:
+          URL: ${{ steps.build.outputs.url }}
+          DATE: ${{ steps.build.outputs.date }}
+          DRY: ${{ inputs.dry_run }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -uo pipefail
+          mkdir -p out
+          python3 - <<'PY' > list.tsv
+          import json, os
+          only = {s.strip() for s in os.environ.get("ONLY", "").split(",") if s.strip()}
+          for p in json.load(open("packages.json")):
+              if only and p["id"] not in only:
+                  continue
+              print(p["id"], ",".join(str(x) for x in p["bbox"]), sep="\t")
+          PY
+          echo '{}' > built.json
+          : > sizes.txt
+          while IFS=$'\t' read -r id bbox; do
+            if [ "$DRY" = "true" ]; then
+              r=$(./pmtiles extract "$URL" /dev/null --region="regions/$id.geojson" --maxzoom=14 --dry-run 2>&1 | tr '\n' ' ' | grep -oE 'archive size of [0-9.]+ ?[A-Za-z]+|[0-9.]+ ?[MGk]B' | tail -1 || true)
+              echo "$id: ${r:-?}" | tee -a sizes.txt
+            else
+              if ./pmtiles extract "$URL" "out/$id-$DATE.pmtiles" --region="regions/$id.geojson" --maxzoom=14 --download-threads=8 >/dev/null 2>"out/$id.err"; then
+                bytes=$(stat -c %s "out/$id-$DATE.pmtiles"); sha=$(sha256sum "out/$id-$DATE.pmtiles" | cut -d' ' -f1)
+                python3 - "$id" "$bytes" "$sha" "$id-$DATE.pmtiles" <<'PY'
+          import json, sys
+          b = json.load(open("built.json")); b[sys.argv[1]] = {"bytes": int(sys.argv[2]), "sha256": sys.argv[3], "file": sys.argv[4]}
+          json.dump(b, open("built.json", "w"))
+          PY
+                echo "$id: $((bytes/1048576)) Mt" | tee -a sizes.txt
+              else
+                echo "$id: EPÄONNISTUI $(tail -c 200 out/$id.err)" | tee -a sizes.txt
+              fi
+            fi
+          done < list.tsv
+          echo "::notice::$(tr '\n' ';' < sizes.txt | cut -c1-900)"
+
+      - name: Manifesti ja sopimustarkistus
+        if: ${{ !inputs.dry_run }}
+        env:
+          DATE: ${{ steps.build.outputs.date }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -euo pipefail
+          python3 erakartat/packages.py manifest packages.json built.json "$DATE" "${PUBLIC%/}/$PREFIX" > manifest.json
+          # Koko ajossa vähintään 40 pakettia (nyt 73); rajatussa ajossa (only) ei vähimmäismäärää.
+          MIN=40; [ -z "$ONLY" ] || MIN=1
+          python3 tools/tarkista.py docs/sopimukset/erakartat/paketit.schema.json manifest.json --min "$MIN"
+
+      - name: R2-yhteys
+        if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
+        uses: ./.github/actions/r2
+        with:
+          access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          account-id: ${{ secrets.R2_ACCOUNT_ID }}
+
+      - name: Vie R2:een
+        if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
+        run: |
+          set -euo pipefail
+          for f in out/*.pmtiles; do
+            rclone copyto "$f" "r2:$BUCKET/$PREFIX/packages/$(basename "$f")" --header-upload "Content-Type: application/vnd.pmtiles" --s3-chunk-size 64M
+          done
+          rclone copyto manifest.json "r2:$BUCKET/$PREFIX/packages/manifest.json" --header-upload "Content-Type: application/json" --header-upload "Cache-Control: no-cache"
+          echo "::notice::Manifesti: $(python3 -c "import json;m=json.load(open('manifest.json'));print(len(m['packages']),'pakettia,',sum(p['bytes'] for p in m['packages'])//1048576,'Mt')")"

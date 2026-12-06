@@ -1,0 +1,125 @@
+name: Eräkartat – korkeusdata paketeille (Mapterhorn → R2)
+
+# Tekee jokaiselle manifestin paketille korkeusmallitiedoston (Terrarium WebP, z0-12, rajauksen mukaan) Mapterhornin
+# planet.pmtiles-tiedostosta (Suomessa Maanmittauslaitoksen 2 m korkeusmalli, CC BY 4.0), vie ne R2-säilöön
+# erakartat-data polkuun v1/packages/ ja lisää manifestiin jokaiselle paketille kentän "dem".
+# Manifesti luetaan suoraan säilöstä (ei julkisesta osoitteesta). Aja aina "Eräkartat – retkialuepaketit" -ajon jälkeen.
+# Siirretty Karttasovelluksen dem-packages.yml:stä (päätös 126). Vain käsin, julkaisu vain mainista.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Vain kokoarviot (ei vientiä)'
+        type: boolean
+        default: true
+      only:
+        description: 'Vain nämä pakettitunnukset (pilkuilla), tyhjä = kaikki'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erakartat-manifesti
+  cancel-in-progress: false
+
+env:
+  BUCKET: ${{ vars.ERAKARTAT_R2_BUCKET || 'erakartat-data' }}
+  PREFIX: v1
+  PUBLIC: ${{ vars.ERAKARTAT_DATA_URL || 'https://erakartat-data.suniapps.com' }}
+
+jobs:
+  dem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: pip install -q -r requirements.txt
+
+      - name: Asenna go-pmtiles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O pmtiles.tgz
+          tar xzf pmtiles.tgz pmtiles
+          ./pmtiles version
+
+      - name: R2-yhteys
+        uses: ./.github/actions/r2
+        with:
+          access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          account-id: ${{ secrets.R2_ACCOUNT_ID }}
+
+      - name: Hae manifesti ja tee rajaukset
+        run: |
+          set -euo pipefail
+          rclone copyto "r2:$BUCKET/$PREFIX/packages/manifest.json" manifest.json \
+            || { echo "::error::Säilössä ei ole manifestia: aja ensin Eräkartat – retkialuepaketit"; exit 1; }
+          python3 -c "import json;m=json.load(open('manifest.json'));json.dump(m['packages'],open('packages.json','w'))"
+          python3 erakartat/packages.py regions packages.json regions
+          echo "DATE=$(date -u +%Y%m%d)" >> "$GITHUB_ENV"
+          echo "::notice::Paketteja: $(python3 -c "import json;print(len(json.load(open('packages.json'))))")"
+
+      - name: Tee korkeustiedostot
+        env:
+          DRY: ${{ inputs.dry_run }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -uo pipefail
+          SRC=https://download.mapterhorn.com/planet.pmtiles
+          mkdir -p out
+          python3 - <<'PY' > list.txt
+          import json, os
+          only = {s.strip() for s in os.environ.get("ONLY", "").split(",") if s.strip()}
+          for p in json.load(open("packages.json")):
+              if not only or p["id"] in only:
+                  print(p["id"])
+          PY
+          echo '{}' > built.json
+          : > sizes.txt
+          while read -r id; do
+            if [ "$DRY" = "true" ]; then
+              r=$(./pmtiles extract "$SRC" /dev/null --region="regions/$id.geojson" --maxzoom=12 --dry-run 2>&1 | tr '\n' ' ' | grep -oE 'archive size of [0-9.]+ ?[A-Za-z]+|[0-9.]+ ?[MGk]B' | tail -1 || true)
+              echo "$id: ${r:-?}" | tee -a sizes.txt
+            else
+              f="$id-dem-$DATE.pmtiles"
+              if ./pmtiles extract "$SRC" "out/$f" --region="regions/$id.geojson" --maxzoom=12 --download-threads=8 >/dev/null 2>"out/$id.err"; then
+                bytes=$(stat -c %s "out/$f"); sha=$(sha256sum "out/$f" | cut -d' ' -f1)
+                python3 - "$id" "$bytes" "$sha" "$f" <<'PY'
+          import json, sys
+          b = json.load(open("built.json")); b[sys.argv[1]] = {"bytes": int(sys.argv[2]), "sha256": sys.argv[3], "file": sys.argv[4]}
+          json.dump(b, open("built.json", "w"))
+          PY
+                echo "$id: $((bytes/1048576)) Mt" | tee -a sizes.txt
+              else
+                echo "$id: EPÄONNISTUI $(tail -c 200 out/$id.err)" | tee -a sizes.txt
+              fi
+            fi
+          done < list.txt
+          echo "::notice::$(tr '\n' ';' < sizes.txt | cut -c1-900)"
+
+      - name: Päivitä manifesti ja sopimustarkistus
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          python3 erakartat/packages.py dem-merge manifest.json built.json "${PUBLIC%/}/$PREFIX" > manifest.new.json
+          python3 tools/tarkista.py docs/sopimukset/erakartat/paketit.schema.json manifest.new.json --min 1
+
+      - name: Vie R2:een
+        if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
+        run: |
+          set -euo pipefail
+          for f in out/*.pmtiles; do
+            rclone copyto "$f" "r2:$BUCKET/$PREFIX/packages/$(basename "$f")" --header-upload "Content-Type: application/vnd.pmtiles" --s3-chunk-size 64M
+          done
+          rclone copyto manifest.new.json "r2:$BUCKET/$PREFIX/packages/manifest.json" --header-upload "Content-Type: application/json" --header-upload "Cache-Control: no-cache"
+          echo "::notice::Manifesti päivitetty: $(python3 -c "import json;m=json.load(open('manifest.new.json'));d=[p['dem']['bytes'] for p in m['packages'] if 'dem' in p];print(len(d),'korkeustiedostoa,',sum(d)//1048576,'Mt')")"

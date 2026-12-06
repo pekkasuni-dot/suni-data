@@ -1,0 +1,97 @@
+name: Eräkartat – vaellusreitit (OSM → R2)
+
+# Kokoaa OSM:n vaellusreittirelaatiot (route=hiking) tiedostoksi routes.geojson, tarkistaa sen sopimusta
+# suni.erakartat.reitit/1 vasten ja vie R2-säilöön erakartat-data polkuun v1/routes.geojson.
+# Siirretty Karttasovelluksen routes.yml:stä (päätös 126). Viikoittain ja käsin. Julkaisu vain mainista.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 3 * * 1'
+  push:
+    branches: [main]
+    paths: ['erakartat/routes.py', 'erakartat/linkcheck.py', 'docs/sopimukset/erakartat/reitit.schema.json',
+            '.github/workflows/erakartat-reitit.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erakartat-reitit
+  cancel-in-progress: false
+
+env:
+  BUCKET: ${{ vars.ERAKARTAT_R2_BUCKET || 'erakartat-data' }}
+  PREFIX: v1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Asenna osmium ja riippuvuudet
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install -q osmium -r requirements.txt
+
+      - name: Yksikkö- ja sopimustestit
+        run: |
+          (cd erakartat && python3 -m unittest test_routes test_linkcheck)
+          python3 -m unittest discover -s tests
+
+      - name: OSM (Geofabrik Suomi) ja reittien poiminta
+        run: |
+          curl -sSfL --retry 3 -o finland.osm.pbf https://download.geofabrik.de/europe/finland-latest.osm.pbf
+          osmium tags-filter finland.osm.pbf r/route=hiking -o hiking.osm.pbf --overwrite
+          ls -la hiking.osm.pbf
+
+      - name: Reitit
+        run: |
+          python3 erakartat/routes.py hiking.osm.pbf out/routes.geojson | tee stats.txt
+          echo "::notice::Reitit: $(cat stats.txt)"
+
+      - name: Tarkista www-osoitteet (kuolleet pois)
+        run: |
+          set -euo pipefail
+          python3 erakartat/linkcheck.py out/routes.geojson 2> linkdiag.txt | tee linkstats.txt
+          while IFS= read -r l; do echo "::notice::${l:0:600}"; done < linkdiag.txt
+          echo "::notice::Linkit: $(cat linkstats.txt)"
+          ls -la out
+
+      - name: Sopimustarkistus
+        run: python3 tools/tarkista.py docs/sopimukset/erakartat/reitit.schema.json out/routes.geojson --min 400
+
+      - name: R2-yhteys
+        if: ${{ github.ref == 'refs/heads/main' }}
+        uses: ./.github/actions/r2
+        with:
+          access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          account-id: ${{ secrets.R2_ACCOUNT_ID }}
+
+      - name: Vie R2:een
+        if: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          set -euo pipefail
+          rclone copyto out/routes.geojson "r2:$BUCKET/$PREFIX/routes.geojson" \
+            --header-upload "Content-Type: application/json" \
+            --header-upload "Cache-Control: public, max-age=3600"
+          SIZE=$(rclone lsjson "r2:$BUCKET/$PREFIX/routes.geojson" | python3 -c "import sys,json;print(json.load(sys.stdin)[0]['Size'])")
+          test "$SIZE" = "$(stat -c %s out/routes.geojson)"
+          echo "::notice::$PREFIX/routes.geojson R2:ssa ($SIZE tavua)"
+
+      - uses: actions/upload-artifact@v5
+        continue-on-error: true
+        with:
+          name: routes
+          path: out/
+          retention-days: 3

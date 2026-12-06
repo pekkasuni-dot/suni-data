@@ -1,0 +1,29 @@
+name: Testit
+
+# Pipelinen yksikkötestit ja sopimustestit (päätös 126) jokaiselle pushille ja PR:lle. Ei salaisuuksia.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -q -r requirements.txt
+      - name: Eräkartat-pipeline
+        working-directory: erakartat
+        run: python3 -m unittest -v test_kohteet test_era_vanhat test_linkcheck test_routes test_packages
+      - name: Sopimukset
+        run: python3 -m unittest discover -s tests -v
