@@ -10,7 +10,7 @@ on:
     - cron: '17 3 * * 1'
   push:
     branches: [main]
-    paths: ['erakartat/kohteet.py', 'erakartat/lipas_fetch.py', 'erakartat/era_vanhat.py', 'erakartat/linkcheck.py',
+    paths: ['erakartat/kohteet.py', 'tools/lataa-osm.sh', 'erakartat/lipas_fetch.py', 'erakartat/era_vanhat.py', 'erakartat/linkcheck.py',
             'docs/sopimukset/erakartat/kohteet.schema.json', '.github/workflows/erakartat-kohteet.yml']
 
 permissions:
@@ -57,8 +57,7 @@ jobs:
 
       - name: OSM (Geofabrik Suomi)
         run: |
-          curl -sSfL --retry 3 -o finland.osm.pbf https://download.geofabrik.de/europe/finland-latest.osm.pbf
-          ls -la finland.osm.pbf
+          tools/lataa-osm.sh finland.osm.pbf
           osmium tags-filter finland.osm.pbf \
             nwr/tourism=wilderness_hut,alpine_hut nwr/amenity=shelter nwr/leisure=firepit \
             nwr/leisure=bird_hide nwr/tower:type=observation nwr/man_made=tower nwr/tourism=viewpoint \
