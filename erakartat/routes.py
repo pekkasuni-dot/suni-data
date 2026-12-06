@@ -21,6 +21,8 @@ from packages import _dp  # noqa: E402  (Douglas-Peucker)
 
 EPS = 0.00002  # asteina, ~2 m (pohjois-etelä; itä-länsi ~1 m 62° leveydellä)
 MIN_KM = 1.5
+# Datasopimus (päätös 126): docs/sopimukset/erakartat/reitit.md
+SCHEMA = "suni.erakartat.reitit/1"
 NETWORKS = {"iwn": "kansainvälinen", "nwn": "valtakunnallinen", "rwn": "alueellinen", "lwn": "paikallinen"}
 
 
@@ -87,6 +89,7 @@ def build(relations, ways):
         feats.append({"type": "Feature", "id": len(feats) + 1, "geometry": {"type": "MultiLineString", "coordinates": lines}, "properties": p})
     return {
         "type": "FeatureCollection",
+        "schema": SCHEMA,
         "attribution": "© OpenStreetMap contributors (ODbL)",
         "features": feats,
     }

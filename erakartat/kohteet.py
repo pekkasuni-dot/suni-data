@@ -48,6 +48,9 @@ COMPATIBLE = {
 MATCH_M = {"autiotupa": 300, "varaustupa": 300, "paivatupa": 250}
 DEFAULT_MATCH_M = 120
 
+# Datasopimus (päätös 126): docs/sopimukset/erakartat/kohteet.md
+SCHEMA = "suni.erakartat.kohteet/1"
+
 
 def _name(tags: dict) -> str:
     return (tags.get("name") or tags.get("name:fi") or "").strip()
@@ -352,6 +355,7 @@ def build(osm_iter, lipas_iter, era_iter=()):
 
     fc = {
         "type": "FeatureCollection",
+        "schema": SCHEMA,
         "attribution": "© OpenStreetMap contributors (ODbL); Lipas, Jyväskylän yliopisto (CC BY 4.0); Eräluvat.fi, Metsähallitus",
         "features": [
             {

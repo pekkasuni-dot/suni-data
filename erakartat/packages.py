@@ -10,6 +10,8 @@ import sys
 import unicodedata
 
 PAD = 0.01  # asteina: bbox-listan reunavara
+# Datasopimus (päätös 126): docs/sopimukset/erakartat/paketit.md (manifesti, myös dem-kentät)
+SCHEMA = "suni.erakartat.paketit/1"
 SIMPLIFY = 0.0008  # asteina (~90 m): rajauksen yksinkertaistus
 
 
@@ -241,12 +243,13 @@ def build_manifest(packages, built, version, base_url):
                 "url": f"{base_url.rstrip('/')}/packages/{b['file']}",
             }
         )
-    return {"version": version, "maxzoom": 14, "packages": items}
+    return {"schema": SCHEMA, "version": version, "maxzoom": 14, "packages": items}
 
 
 def merge_dem(manifest, built, base_url):
     """Lisää jokaiseen manifestin pakettiin korkeusdata (dem), kun se on tehty.
     built: {id: {"bytes": int, "sha256": str, "file": str}}. Muut paketit jäävät ennalleen."""
+    manifest.setdefault("schema", SCHEMA)
     for p in manifest["packages"]:
         b = built.get(p["id"])
         if b:

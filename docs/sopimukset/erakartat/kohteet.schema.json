@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pekkasuni-dot/suni-data/docs/sopimukset/erakartat/kohteet.schema.json",
+  "title": "Eräkartat: kohteet (suni.erakartat.kohteet/1)",
+  "description": "Tuvat, laavut, kodat, katokset, tulipaikat sekä lintu- ja näkötornit yhtenä GeoJSON-kokoelmana. Uusia kenttiä saa lisätä (additionalProperties), olemassa olevien merkitystä tai tyyppiä ei saa muuttaa.",
+  "type": "object",
+  "required": ["type", "schema", "attribution", "features"],
+  "properties": {
+    "type": { "const": "FeatureCollection" },
+    "schema": { "const": "suni.erakartat.kohteet/1" },
+    "attribution": { "type": "string", "minLength": 1 },
+    "features": { "type": "array", "items": { "$ref": "#/$defs/kohde" } }
+  },
+  "$defs": {
+    "kohde": {
+      "type": "object",
+      "required": ["type", "id", "geometry", "properties"],
+      "properties": {
+        "type": { "const": "Feature" },
+        "id": { "type": "integer", "minimum": 1 },
+        "geometry": {
+          "type": "object",
+          "required": ["type", "coordinates"],
+          "properties": {
+            "type": { "const": "Point" },
+            "coordinates": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "prefixItems": [
+                { "type": "number", "minimum": 15, "maximum": 40 },
+                { "type": "number", "minimum": 55, "maximum": 72 }
+              ]
+            }
+          }
+        },
+        "properties": {
+          "type": "object",
+          "required": ["laji", "nimi", "src"],
+          "properties": {
+            "laji": {
+              "enum": ["autiotupa", "varaustupa", "paivatupa", "kota", "laavu", "katos", "tulipaikka", "lintutorni", "nakotorni"]
+            },
+            "nimi": { "type": "string" },
+            "src": { "type": "string", "pattern": "^(osm(\\+lipas)?(\\+era)?|lipas(\\+era)?|era)$" },
+            "osm": { "type": "string", "pattern": "^[nwr][0-9]+$" },
+            "lipas": { "type": ["integer", "string"] },
+            "era": { "type": "string", "pattern": "^https?://" },
+            "www": { "type": "string", "pattern": "^https?://" },
+            "lisatieto": { "type": "string", "maxLength": 300 },
+            "tulisija": { "type": "string" },
+            "paikkoja": { "type": "string" },
+            "maksu": { "type": "string" },
+            "varaus": { "type": "string" },
+            "yllapitaja": { "type": "string" },
+            "wc": { "type": "string" },
+            "vesi": { "type": "string" },
+            "paasy": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

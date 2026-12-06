@@ -1,0 +1,46 @@
+name: R2-yhteys (rclone)
+description: >
+  Asentaa rclonen ja kirjoittaa sen asetukset (etä "r2") tiedostoon ~/.config/rclone/rclone.conf (tila 600).
+  Avaimet tulevat syötteinä repon salaisuuksista; ne siivotaan välilyönneistä ja rivinvaihdoista, eikä niitä
+  kirjoiteta GITHUB_ENViin eikä lokiin. Säilökohtainen avain ei saa listata säilöjä -> no_check_bucket.
+  Puuttuva salaisuus -> selkeä virhe. Päätös 126: avaimet vain salaisuuksissa, yksi avain säilöä kohti.
+inputs:
+  access-key-id: { required: true, description: R2-avaimen Access Key ID }
+  secret-access-key: { required: true, description: R2-avaimen Secret Access Key }
+  account-id: { required: true, description: Cloudflaren tilitunnus }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        KEY_ID: ${{ inputs.access-key-id }}
+        KEY_SECRET: ${{ inputs.secret-access-key }}
+        ACCOUNT: ${{ inputs.account-id }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        clean() { printf %s "$1" | tr -d '[:space:]'; }
+        id="$(clean "$KEY_ID")"; sec="$(clean "$KEY_SECRET")"; acc="$(clean "$ACCOUNT")"
+        miss=""
+        [ -n "$id" ] || miss="$miss R2_ACCESS_KEY_ID"
+        [ -n "$sec" ] || miss="$miss R2_SECRET_ACCESS_KEY"
+        [ -n "$acc" ] || miss="$miss R2_ACCOUNT_ID"
+        if [ -n "$miss" ]; then echo "::error::Salaisuus puuttuu:$miss (Settings > Secrets and variables > Actions)"; exit 1; fi
+        echo "::notice::Avainten pituudet: key id ${#id} (odotettu 32), secret ${#sec} (odotettu 64), account ${#acc} (odotettu 32)"
+        mkdir -p "$HOME/.config/rclone" "$HOME/.local/bin"
+        umask 077
+        cat > "$HOME/.config/rclone/rclone.conf" <<CONF
+        [r2]
+        type = s3
+        provider = Cloudflare
+        access_key_id = $id
+        secret_access_key = $sec
+        endpoint = https://$acc.r2.cloudflarestorage.com
+        no_check_bucket = true
+        CONF
+        sed -i 's/^ *//' "$HOME/.config/rclone/rclone.conf"
+        cd "$RUNNER_TEMP"
+        gh release download -R rclone/rclone -p 'rclone-*-linux-amd64.zip' -O rclone.zip --clobber
+        unzip -q -o -j rclone.zip '*/rclone' -d "$HOME/.local/bin"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        "$HOME/.local/bin/rclone" version | sed -n 1p
