@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pekkasuni-dot/suni-data/docs/sopimukset/aurora/pilvet.schema.json",
+  "title": "Aurora: pilviennusteet (suni.clouds/1)",
+  "description": "Auroran pilvi-, pilvikerros- ja sumuennusteet sekä ECMWF 7 vrk -ruudut sellaisina kuin revontulivahti julkaisee ne 7.12.2026 (data.suniapps.com/data/ ja GitHub Pages). Juuritaso = metatiedosto clouds-<malli>-meta.json; muut tiedostolajit $defs-osioina (tools/tarkista_aurora.py valitsee lajin tiedostonimestä). Uusia kenttiä saa lisätä.",
+  "$ref": "#/$defs/meta",
+  "$defs": {
+    "ms": { "type": "integer", "minimum": 946684800000, "description": "UTC-aika millisekunteina (Unix epoch)" },
+    "b64": { "type": "string", "minLength": 4, "pattern": "^[A-Za-z0-9+/]+={0,2}$" },
+    "png": { "type": "string", "pattern": "^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$", "description": "base64-koodattu harmaasävy-PNG (8 bit), leveys nlon, korkeus nlat, rivi 0 = lat0 (etelä)" },
+    "malli": { "type": "string", "pattern": "^[a-z0-9_]+$", "description": "Tunnetut 7.12.2026: ecmwf, icon_eu, harmonie, edited. Uusi malli = uudet tiedostot, ei riko." },
+    "hila": {
+      "type": "object",
+      "required": ["lat0", "lat1", "lon0", "lon1", "nlat", "nlon", "dlat", "dlon"],
+      "properties": {
+        "lat0": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lat1": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon0": { "type": "number", "minimum": -180, "maximum": 360 },
+        "lon1": { "type": "number", "minimum": -180, "maximum": 360 },
+        "nlat": { "type": "integer", "minimum": 2 },
+        "nlon": { "type": "integer", "minimum": 2 },
+        "dlat": { "type": "number", "exclusiveMinimum": 0 },
+        "dlon": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "ajat": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ms" } },
+    "ajo": {
+      "description": "Mallin ajo: ms (ecmwf, edited) tai ISO 8601 UTC (harmonie, icon_eu)",
+      "oneOf": [
+        { "$ref": "#/$defs/ms" },
+        { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-]00:00)$" }
+      ]
+    },
+    "meta": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/hila" }],
+      "required": ["generated", "model", "times", "stepCount", "hasLayers", "layerFiles"],
+      "properties": {
+        "schema": { "const": "suni.clouds/1", "description": "Ei vielä datassa (7.12.2026); valinnainen, kunnes tuottajat lisäävät sen" },
+        "generated": { "$ref": "#/$defs/ms" },
+        "model": { "$ref": "#/$defs/malli" },
+        "run": { "$ref": "#/$defs/ajo" },
+        "source": { "type": "string" },
+        "producer": { "type": "string" },
+        "times": { "$ref": "#/$defs/ajat" },
+        "stepCount": { "type": "integer", "minimum": 1 },
+        "hasLayers": { "type": "boolean" },
+        "layerFiles": { "type": "boolean" },
+        "fogFiles": { "type": "boolean" },
+        "windFiles": { "type": "boolean" },
+        "missing": { "const": 255, "description": "Jos annettu: PNG-arvo 255 = ei dataa (vino malli-alue)" }
+      }
+    },
+    "t0": {
+      "type": "object",
+      "required": ["t0"],
+      "properties": {
+        "t0": { "$ref": "#/$defs/ms", "description": "Ajon tunniste: meta.times[0] tai (t0Kind 'run') meta.run millisekunteina. Lukija hylkää askeleen, jonka t0 ei vastaa metaa." },
+        "t0Kind": { "const": "run" }
+      }
+    },
+    "askel": {
+      "description": "clouds-<malli>-stepNN.json: kokonaispilvisyys %, PNG-arvo 0-100 (255 = ei dataa, jos meta.missing)",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/t0" }],
+      "required": ["vals"],
+      "properties": { "vals": { "$ref": "#/$defs/png" } }
+    },
+    "kerrokset": {
+      "description": "clouds-<malli>-layers-stepNN.json (kun meta.layerFiles): ala-, keski- ja yläpilvet %, PNG-arvo 0-100",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/t0" }],
+      "required": ["valsLow", "valsMid", "valsHigh"],
+      "properties": {
+        "valsLow": { "$ref": "#/$defs/png" },
+        "valsMid": { "$ref": "#/$defs/png" },
+        "valsHigh": { "$ref": "#/$defs/png" }
+      }
+    },
+    "sumu": {
+      "description": "clouds-<malli>-fog-stepNN.json (kun meta.fogFiles): näkyvyys / 50 m, PNG-arvo 0-100 (100 = 5 km tai enemmän)",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/t0" }],
+      "required": ["vis"],
+      "properties": { "vis": { "$ref": "#/$defs/png" } }
+    },
+    "koko": {
+      "description": "clouds-ecmwf.json: koko ennuste yhdessä tiedostossa (hälytysajo + sovelluksen vara). vals = kokonaislukutaulukko [aika][rivi S->N][sarake W->E], 0-100.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/hila" }],
+      "required": ["generated", "times", "vals"],
+      "properties": {
+        "generated": { "$ref": "#/$defs/ms" },
+        "source": { "type": "string" },
+        "times": { "$ref": "#/$defs/ajat" },
+        "vals": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 100 } }
+      }
+    },
+    "ruutu7vrk": {
+      "description": "e7d-<rivi>-<sarake>.json: ECMWF 7 vrk -ruutu n x n pistettä, tavut base64 [aika][rivi S->N][sarake W->E]. tcc = %, t2m = (°C + t2mOff) * t2mScale, ws = m/s * wsScale.",
+      "type": "object",
+      "required": ["run", "generated", "lat0", "lon0", "d", "n", "times", "t2mOff", "t2mScale", "wsScale", "tcc", "t2m", "ws"],
+      "properties": {
+        "run": { "$ref": "#/$defs/ms" },
+        "generated": { "$ref": "#/$defs/ms" },
+        "source": { "type": "string" },
+        "lat0": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon0": { "type": "number", "minimum": -180, "maximum": 360 },
+        "d": { "type": "number", "exclusiveMinimum": 0 },
+        "n": { "type": "integer", "minimum": 2 },
+        "times": { "$ref": "#/$defs/ajat" },
+        "t2mOff": { "type": "number" },
+        "t2mScale": { "type": "number", "exclusiveMinimum": 0 },
+        "wsScale": { "type": "number", "exclusiveMinimum": 0 },
+        "tcc": { "$ref": "#/$defs/b64" },
+        "t2m": { "$ref": "#/$defs/b64" },
+        "ws": { "$ref": "#/$defs/b64" }
+      }
+    }
+  }
+}

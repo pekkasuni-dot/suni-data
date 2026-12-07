@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pekkasuni-dot/suni-data/docs/sopimukset/aurora/tuuli.schema.json",
+  "title": "Aurora: tuuliennusteet (suni.wind/1)",
+  "description": "Auroran tuuliennusteet (U/V) korkeuksittain sellaisina kuin revontulivahti julkaisee ne 7.12.2026 (data.suniapps.com/data/ ja GitHub Pages). Juuritaso = metatiedosto wind-<malli>-<taso>-meta.json; muut tiedostolajit $defs-osioina. Uusia kenttiä saa lisätä.",
+  "$ref": "#/$defs/meta",
+  "$defs": {
+    "ms": { "type": "integer", "minimum": 946684800000, "description": "UTC-aika millisekunteina (Unix epoch)" },
+    "b64": { "type": "string", "minLength": 4, "pattern": "^[A-Za-z0-9+/]+={0,2}$", "description": "Tavut base64:nä, tavu b -> b / 255 * (vmax - vmin) + vmin m/s; järjestys [rivi S->N][sarake W->E]" },
+    "hila": {
+      "type": "object",
+      "required": ["lat0", "lat1", "lon0", "lon1", "nlat", "nlon", "dlat", "dlon"],
+      "properties": {
+        "lat0": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lat1": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon0": { "type": "number", "minimum": -180, "maximum": 360 },
+        "lon1": { "type": "number", "minimum": -180, "maximum": 360 },
+        "nlat": { "type": "integer", "minimum": 2 },
+        "nlon": { "type": "integer", "minimum": 2 },
+        "dlat": { "type": "number", "exclusiveMinimum": 0 },
+        "dlon": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "ajat": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ms" } },
+    "ajo": {
+      "oneOf": [
+        { "$ref": "#/$defs/ms" },
+        { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-]00:00)$" }
+      ]
+    },
+    "yhteinen": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/hila" }],
+      "required": ["generated", "model", "level", "vmin", "vmax", "times"],
+      "properties": {
+        "schema": { "const": "suni.wind/1", "description": "Ei vielä datassa (7.12.2026); valinnainen, kunnes tuottajat lisäävät sen" },
+        "generated": { "$ref": "#/$defs/ms" },
+        "model": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "level": { "type": "string", "pattern": "^(surface|[0-9]{2,4})$", "description": "surface = 10 m, muuten painepinta hPa (850, 500, 300)" },
+        "levelLabel": { "type": "string" },
+        "altitudeText": { "type": "string" },
+        "run": { "$ref": "#/$defs/ajo" },
+        "vmin": { "type": "number" },
+        "vmax": { "type": "number" },
+        "times": { "$ref": "#/$defs/ajat" }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/yhteinen" }],
+      "required": ["stepCount"],
+      "properties": { "stepCount": { "type": "integer", "minimum": 1 } }
+    },
+    "askel": {
+      "description": "wind-<malli>-<taso>-stepNN.json: U ja V yhdelle ajalle, nlat * nlon tavua kumpikin",
+      "type": "object",
+      "required": ["t0", "u", "v"],
+      "properties": {
+        "t0": { "$ref": "#/$defs/ms", "description": "Ajon tunniste: meta.times[0] tai meta.run millisekunteina" },
+        "u": { "$ref": "#/$defs/b64" },
+        "v": { "$ref": "#/$defs/b64" }
+      }
+    },
+    "koko": {
+      "description": "wind-ecmwf-<taso>.json: koko ennuste, U ja V len(times) * nlat * nlon tavua [aika][rivi][sarake]",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/yhteinen" }],
+      "required": ["u", "v"],
+      "properties": { "u": { "$ref": "#/$defs/b64" }, "v": { "$ref": "#/$defs/b64" } }
+    }
+  }
+}

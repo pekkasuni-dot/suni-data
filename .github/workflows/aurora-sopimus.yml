@@ -1,0 +1,37 @@
+name: Aurora – julkaistun datan sopimustarkistus
+
+# Tarkistaa Auroran julkaistut pilvi- ja tuuliennusteet (https://data.suniapps.com/data/) sopimuksia suni.clouds/1 ja
+# suni.wind/1 vasten (päätös 126). Data tehdään vielä revontulivahti-repossa; tämä ei julkaise eikä muuta mitään.
+# Lukee noin 60 tiedostoa (~10 Mt), kesto noin minuutti. Kerran viikossa, käsin ja kun Auroran sopimus muuttuu.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * 2'
+  push:
+    branches: [main]
+    paths: ['docs/sopimukset/aurora/**', 'tools/tarkista_aurora.py', 'tools/tarkista.py', '.github/workflows/aurora-sopimus.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurora-sopimus
+  cancel-in-progress: true
+
+jobs:
+  tarkista:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -q -r requirements.txt
+      - name: Sopimustarkistus (data.suniapps.com)
+        run: python3 tools/tarkista_aurora.py https://data.suniapps.com/data

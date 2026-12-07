@@ -10,13 +10,16 @@ jota vasten tulosteet tarkistetaan ennen julkaisua.
 |---|---|---|---|
 | Eräkartat: kohteet, reitit, offline-paketit, korkeusdata | `erakartat-data` | `https://erakartat-data.suniapps.com/v1/` (liitetään) | `erakartat-*.yml` |
 
-Auroran pilvi- ja tuuliennusteet tehdään vielä revontulivahti-repossa (`data.suniapps.com`); ketju siirretään tänne
-päätöksen 126 vaiheessa 2.
+| Aurora: pilvi- ja tuuliennusteet (sopimukset `suni.clouds/1`, `suni.wind/1`) | `aurora-data` | `https://data.suniapps.com/data/` | tehdään vielä revontulivahdissa; täällä vain `aurora-sopimus.yml` (tarkistus) |
+
+Auroran pilvi- ja tuuliennusteiden ketju siirretään tänne päätöksen 126 vaiheessa 2, kun Aurora lukee R2:ta ensin ja
+versiot 1.0 ja 1.0.1 ovat poistuneet käytöstä.
 
 ## Rakenne
 - `erakartat/` – Eräkarttojen pipeline (Python 3, standardikirjasto) testeineen. Siirretty Karttasovellus-reposta 6.12.2026.
 - `docs/sopimukset/` – datasopimukset (kuvaus + JSON Schema).
 - `tools/tarkista.py` – sopimustarkistus (`jsonschema`), ajetaan jokaisessa julkaisussa.
+- `tools/tarkista_aurora.py` – Auroran pilvi- ja tuulidatan tarkistus (skeema + hila, PNG:n koko, tavumäärät).
 - `tests/` – sopimustestit. `.github/actions/r2/` – rclone ja R2-asetukset salaisuuksista.
 
 ## Testit
