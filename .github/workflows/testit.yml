@@ -25,5 +25,8 @@ jobs:
       - name: Eräkartat-pipeline
         working-directory: erakartat
         run: python3 -m unittest -v test_kohteet test_era_vanhat test_linkcheck test_routes test_packages
+      - name: Autokartta-pipeline
+        working-directory: autokartta
+        run: python3 -m unittest -v test_autokartta_kohteet
       - name: Sopimukset
         run: python3 -m unittest discover -s tests -v

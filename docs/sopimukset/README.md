@@ -18,6 +18,7 @@ vastaa sopimusta, ja että tiedoston `schema`-kenttä on sama koodissa ja sopimu
 | `suni.erakartat.kohteet/1` | `erakartat-data` / `v1/kohteet.geojson` | [erakartat/kohteet.md](erakartat/kohteet.md) |
 | `suni.erakartat.reitit/1` | `erakartat-data` / `v1/routes.geojson` | [erakartat/reitit.md](erakartat/reitit.md) |
 | `suni.erakartat.paketit/1` | `erakartat-data` / `v1/packages/manifest.json` (+ paketit ja korkeusdata) | [erakartat/paketit.md](erakartat/paketit.md) |
+| `suni.autokartta.kohteet/1` | `autokartta-data` / `v1/kohteet.geojson` | [autokartta/kohteet.md](autokartta/kohteet.md) |
 | `suni.clouds/1` | `aurora-data` / `data/clouds-*`, `data/e7d-*` | [aurora/pilvet.md](aurora/pilvet.md) |
 | `suni.wind/1` | `aurora-data` / `data/wind-*` | [aurora/tuuli.md](aurora/tuuli.md) |
 

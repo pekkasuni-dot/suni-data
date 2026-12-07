@@ -1,0 +1,78 @@
+name: Autokartta – kamerat ja levähdysalueet (OSM → R2)
+
+# Hakee Suomen nopeusvalvontakamerat ja levähdys-/huoltoalueet OSM:stä (Overpass), tarkistaa tuloksen sopimusta
+# suni.autokartta.kohteet/1 vasten ja vie sen R2-säilöön autokartta-data polkuun v1/kohteet.geojson.
+# Viikoittain ja käsin. Julkaisu vain mainista (päätös 126); haaralla ajo tekee kaiken muun.
+# Salaisuudet: AUTOKARTTA_R2_ACCESS_KEY_ID, AUTOKARTTA_R2_SECRET_ACCESS_KEY (vain autokartta-data-säilöön), R2_ACCOUNT_ID.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
+  push:
+    paths: ['autokartta/**', 'docs/sopimukset/autokartta/**', 'tests/test_autokartta.py', '.github/workflows/autokartta-kohteet.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autokartta-kohteet
+  cancel-in-progress: false
+
+env:
+  BUCKET: ${{ vars.AUTOKARTTA_R2_BUCKET || 'autokartta-data' }}
+  PREFIX: v1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -q -r requirements.txt
+
+      - name: Yksikkö- ja sopimustestit
+        run: |
+          (cd autokartta && python3 -m unittest test_autokartta_kohteet)
+          python3 -m unittest tests.test_autokartta
+
+      - name: Kohteet OSM:stä
+        run: |
+          python3 autokartta/autokartta_kohteet.py out/kohteet.geojson | tee stats.txt
+          echo "::notice::Autokartta: $(cat stats.txt)"
+
+      - name: Sopimustarkistus
+        run: python3 tools/tarkista.py docs/sopimukset/autokartta/kohteet.schema.json out/kohteet.geojson --min 800
+
+      - name: R2-yhteys
+        if: ${{ github.ref == 'refs/heads/main' }}
+        uses: ./.github/actions/r2
+        with:
+          access-key-id: ${{ secrets.AUTOKARTTA_R2_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.AUTOKARTTA_R2_SECRET_ACCESS_KEY }}
+          account-id: ${{ secrets.R2_ACCOUNT_ID }}
+
+      - name: Vie R2:een
+        if: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          set -euo pipefail
+          rclone copyto out/kohteet.geojson "r2:$BUCKET/$PREFIX/kohteet.geojson" \
+            --header-upload "Content-Type: application/geo+json" \
+            --header-upload "Cache-Control: public, max-age=3600"
+          SIZE=$(rclone lsjson "r2:$BUCKET/$PREFIX/kohteet.geojson" | python3 -c "import sys,json;print(json.load(sys.stdin)[0]['Size'])")
+          test "$SIZE" = "$(stat -c %s out/kohteet.geojson)"
+          echo "::notice::$PREFIX/kohteet.geojson R2:ssa ($SIZE tavua)"
+
+      - uses: actions/upload-artifact@v5
+        continue-on-error: true
+        with:
+          name: autokartta-kohteet
+          path: out/
+          retention-days: 3

@@ -10,12 +10,14 @@ jota vasten tulosteet tarkistetaan ennen julkaisua.
 |---|---|---|---|
 | Eräkartat: kohteet, reitit, offline-paketit, korkeusdata | `erakartat-data` | `https://erakartat-data.suniapps.com/v1/` (liitetään) | `erakartat-*.yml` |
 
+| Autoilijan kartta: nopeuskamerat ja levähdysalueet (sopimus `suni.autokartta.kohteet/1`) | `autokartta-data` | `https://autokartta-data.suniapps.com/v1/` (liitetään) | `autokartta-kohteet.yml` |
 | Aurora: pilvi- ja tuuliennusteet (sopimukset `suni.clouds/1`, `suni.wind/1`) | `aurora-data` | `https://data.suniapps.com/data/` | tehdään vielä revontulivahdissa; täällä vain `aurora-sopimus.yml` (tarkistus) |
 
 Auroran pilvi- ja tuuliennusteiden ketju siirretään tänne päätöksen 126 vaiheessa 2, kun Aurora lukee R2:ta ensin ja
 versiot 1.0 ja 1.0.1 ovat poistuneet käytöstä.
 
 ## Rakenne
+- `autokartta/` – Autoilijan kartan kiinteä data (Python 3, standardikirjasto) testeineen (7.12.2026).
 - `erakartat/` – Eräkarttojen pipeline (Python 3, standardikirjasto) testeineen. Siirretty Karttasovellus-reposta 6.12.2026.
 - `docs/sopimukset/` – datasopimukset (kuvaus + JSON Schema).
 - `tools/tarkista.py` – sopimustarkistus (`jsonschema`), ajetaan jokaisessa julkaisussa.
@@ -26,6 +28,7 @@ versiot 1.0 ja 1.0.1 ovat poistuneet käytöstä.
 ```
 pip install -r requirements.txt
 (cd erakartat && python3 -m unittest test_kohteet test_era_vanhat test_linkcheck test_routes test_packages)
+(cd autokartta && python3 -m unittest test_autokartta_kohteet)
 python3 -m unittest discover -s tests
 ```
 
@@ -36,6 +39,7 @@ python3 -m unittest discover -s tests
 | `R2_ACCOUNT_ID` | salaisuus | Cloudflaren tilitunnus |
 | `ERAKARTAT_SIEMEN_URL` | muuttuja | Vain ensimmäistä kohdeajoa varten: Karttasovelluksen vanha `.../proto/kohteet.geojson` (varauslinkit) |
 | `ERAKARTAT_DATA_URL` | muuttuja (valinnainen) | Julkinen osoite manifestin paketti-URLeihin, oletus `https://erakartat-data.suniapps.com` |
+| `AUTOKARTTA_R2_ACCESS_KEY_ID`, `AUTOKARTTA_R2_SECRET_ACCESS_KEY` | salaisuus | `autokartta-data`-säilöön rajattu Object Read & Write -avain |
 | `ERAKARTAT_R2_BUCKET` | muuttuja (valinnainen) | Säilön nimi, oletus `erakartat-data` |
 
 ## Turvasäännöt (päätös 126)
