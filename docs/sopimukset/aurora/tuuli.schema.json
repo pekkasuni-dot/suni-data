@@ -31,9 +31,9 @@
     "yhteinen": {
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/hila" }],
-      "required": ["generated", "model", "level", "vmin", "vmax", "times"],
+      "required": ["schema", "generated", "model", "level", "vmin", "vmax", "times"],
       "properties": {
-        "schema": { "const": "suni.wind/1", "description": "Ei vielä datassa (7.12.2026); valinnainen, kunnes tuottajat lisäävät sen" },
+        "schema": { "const": "suni.wind/1" },
         "generated": { "$ref": "#/$defs/ms" },
         "model": { "type": "string", "pattern": "^[a-z0-9_]+$" },
         "level": { "type": "string", "pattern": "^(surface|[0-9]{2,4})$", "description": "surface = 10 m, muuten painepinta hPa (850, 500, 300)" },

@@ -34,9 +34,9 @@
     "meta": {
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/hila" }],
-      "required": ["generated", "model", "times", "stepCount", "hasLayers", "layerFiles"],
+      "required": ["schema", "generated", "model", "times", "stepCount", "hasLayers", "layerFiles"],
       "properties": {
-        "schema": { "const": "suni.clouds/1", "description": "Ei vielä datassa (7.12.2026); valinnainen, kunnes tuottajat lisäävät sen" },
+        "schema": { "const": "suni.clouds/1" },
         "generated": { "$ref": "#/$defs/ms" },
         "model": { "$ref": "#/$defs/malli" },
         "run": { "$ref": "#/$defs/ajo" },
@@ -88,8 +88,9 @@
       "description": "clouds-ecmwf.json: koko ennuste yhdessä tiedostossa (hälytysajo + sovelluksen vara). vals = kokonaislukutaulukko [aika][rivi S->N][sarake W->E], 0-100.",
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/hila" }],
-      "required": ["generated", "times", "vals"],
+      "required": ["schema", "generated", "times", "vals"],
       "properties": {
+        "schema": { "const": "suni.clouds/1" },
         "generated": { "$ref": "#/$defs/ms" },
         "source": { "type": "string" },
         "times": { "$ref": "#/$defs/ajat" },
@@ -99,8 +100,9 @@
     "ruutu7vrk": {
       "description": "e7d-<rivi>-<sarake>.json: ECMWF 7 vrk -ruutu n x n pistettä, tavut base64 [aika][rivi S->N][sarake W->E]. tcc = %, t2m = (°C + t2mOff) * t2mScale, ws = m/s * wsScale.",
       "type": "object",
-      "required": ["run", "generated", "lat0", "lon0", "d", "n", "times", "t2mOff", "t2mScale", "wsScale", "tcc", "t2m", "ws"],
+      "required": ["schema", "run", "generated", "lat0", "lon0", "d", "n", "times", "t2mOff", "t2mScale", "wsScale", "tcc", "t2m", "ws"],
       "properties": {
+        "schema": { "const": "suni.clouds/1" },
         "run": { "$ref": "#/$defs/ms" },
         "generated": { "$ref": "#/$defs/ms" },
         "source": { "type": "string" },

@@ -24,5 +24,5 @@ vastaa sopimusta, ja että tiedoston `schema`-kenttä on sama koodissa ja sopimu
 Auroran sopimukset (päätös 126 kohta 4) on kirjattu revontulivahdin nykyisestä muodosta sellaisenaan. Data tehdään vielä
 revontulivahdissa, joten julkaisua ei tarkisteta täällä ennen vientiä; sen sijaan `aurora-sopimus.yml` tarkistaa julkaistun
 datan (`https://data.suniapps.com/data/`) viikoittain `tools/tarkista_aurora.py`:llä, ja `tests/test_aurora.py` tarkistaa
-oikeat metatiedostot (7.12.2026) ja tuottajien koodauksella tehdyt askeleet. Kentässä `schema` on vielä tyhjää; se on
-skeemassa valinnainen, kunnes tuottajat lisäävät sen (kentän lisääminen ei riko).
+oikeat metatiedostot (7.12.2026) ja tuottajien koodauksella tehdyt askeleet. Kenttä `schema` on Auroran datassa 7.12.2026
+alkaen (revontulivahti `scripts/data_schema.py`).
