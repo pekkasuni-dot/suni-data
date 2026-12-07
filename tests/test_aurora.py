@@ -1,6 +1,7 @@
 """Auroran pilvi- ja tuulisopimukset (suni.clouds/1, suni.wind/1, päätös 126).
 
-Metatiedostot ovat oikeaa julkaistua dataa (revontulivahti gh-pages 7.12.2026, tests/fixtures/aurora/); askeleet
+Metatiedostot ovat oikeaa julkaistua dataa (revontulivahti gh-pages 7.12.2026, tests/fixtures/aurora/; kenttä schema
+lisätty, kuten tuottajat kirjoittavat sen 7.12.2026 alkaen); askeleet
 tehdään tässä samalla koodauksella kuin revontulivahdin hakuskriptit (scripts/cloud_png.py, fetch-wind-*.py,
 fetch-ecmwf-7d.py), jotta testi ei kasvata repoa. Julkaistu data tarkistetaan työnkululla aurora-sopimus.yml.
 
@@ -51,7 +52,7 @@ def pilviaskel(m, t0=None, **extra):
 
 def ruutu(n=11, ajat=5):
     t = [1796601600000 + i * 10800000 for i in range(ajat)]
-    return {"run": t[0], "generated": t[0] + 1, "source": "ecmwf", "lat0": 55.0, "lon0": -30.0, "d": 0.25, "n": n,
+    return {"schema": "suni.clouds/1", "run": t[0], "generated": t[0] + 1, "source": "ecmwf", "lat0": 55.0, "lon0": -30.0, "d": 0.25, "n": n,
             "times": t, "t2mOff": 60.0, "t2mScale": 2.0, "wsScale": 4.0,
             "tcc": tavut(ajat * n * n, 40), "t2m": tavut(ajat * n * n), "ws": tavut(ajat * n * n, 20)}
 
@@ -97,7 +98,7 @@ class AuroraSopimukset(unittest.TestCase):
 
     def test_kokotiedostot(self):
         m = meta("clouds-ecmwf")
-        k = {x: m[x] for x in ("generated", "source", "lat0", "lat1", "lon0", "lon1", "nlat", "nlon", "dlat", "dlon", "times")}
+        k = {x: m[x] for x in ("schema", "generated", "source", "lat0", "lat1", "lon0", "lon1", "nlat", "nlon", "dlat", "dlon", "times")}
         k["vals"] = [7] * (m["nlat"] * m["nlon"] * len(m["times"]))
         self.assertEqual(T.koko_virheet("pilvet", k), [])
         k["vals"] = k["vals"][:-1]
@@ -134,18 +135,22 @@ class AuroraSopimukset(unittest.TestCase):
         rikki = copy.deepcopy(m)
         rikki["schema"] = "suni.clouds/2"       # väärä sopimus
         self.assertTrue(T.meta_virheet("pilvet", rikki))
+        del rikki["schema"]                     # puuttuva sopimustunnus
+        self.assertTrue(T.meta_virheet("pilvet", rikki))
+        r = ruutu()
+        del r["schema"]
+        self.assertTrue(T.ruutu_virheet(r))
         w = meta("wind-harmonie-850")
         del w["vmin"]
         self.assertTrue(T.meta_virheet("tuuli", w))
 
-    def test_uusi_kentta_ja_schema_kentta_eivat_riko(self):
+    def test_uusi_kentta_ei_riko_schema_pakollinen(self):
         m = meta("clouds-harmonie")
         m["uusi"] = 1
-        m["schema"] = "suni.clouds/1"
         self.assertEqual(T.meta_virheet("pilvet", m), [])
         w = meta("wind-icon_eu-surface")
-        w["schema"] = "suni.wind/1"
-        self.assertEqual(T.meta_virheet("tuuli", w), [])
+        del w["schema"]
+        self.assertTrue(T.meta_virheet("tuuli", w))
 
     def test_koko_ajo_kansiosta(self):
         with tempfile.TemporaryDirectory() as d:

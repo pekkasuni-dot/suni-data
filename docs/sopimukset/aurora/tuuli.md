@@ -30,7 +30,7 @@ Hila (`lat0`, `lat1`, `lon0`, `lon1`, `nlat`, `nlon`, `dlat`, `dlon`), `times`, 
 | `vmin`, `vmax` | kyllä | Kvantisointialue m/s (7.12.2026 −80…80). |
 | `stepCount` | kyllä (meta) | Askeltiedostojen määrä = `times`:n pituus. |
 | `levelLabel`, `altitudeText` | – | Suomenkielinen nimi ja korkeus, vain tiedoksi (lukija kääntää itse). |
-| `schema` | – | `suni.wind/1`. **Ei vielä datassa.** |
+| `schema` | kyllä | `suni.wind/1` (myös `wind-ecmwf-<taso>.json`; ei askeltiedostoissa). 7.12.2026 alkaen. |
 
 ## Askel
 `t0` = ajon tunniste (`meta.times[0]` tai `meta.run` ms). `u` (itään) ja `v` (pohjoiseen) ovat base64-koodattuja tavuja,

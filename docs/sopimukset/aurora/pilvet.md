@@ -43,7 +43,7 @@ Mallit 7.12.2026: `ecmwf` (55–85 °N, 30 °W–60 °E, 0,25°, 17 askelta 3 h)
 | `run` | – | Mallin ajo: ms (ecmwf, edited) tai ISO 8601 UTC (harmonie, icon_eu). |
 | `missing` | – | 255: PNG-arvo 255 = ei dataa (editoitu, vino malli-alue). |
 | `source`, `producer` | – | Lähde (ecmwf/aws) ja FMI:n tuottaja; vain tiedoksi. |
-| `schema` | – | `suni.clouds/1`. **Ei vielä datassa**; lisätään tuottajaan erikseen (ei riko). |
+| `schema` | kyllä | `suni.clouds/1` (myös `clouds-ecmwf.json` ja `e7d-*`; ei askeltiedostoissa). Tuottajat kirjoittavat sen 7.12.2026 alkaen (`scripts/data_schema.py`). |
 
 ## Askeleet
 - `t0` (ms) = **ajon tunniste**, ei askeleen aika: `meta.times[0]` tai, kun `t0Kind` = `"run"`, `meta.run` millisekunteina
