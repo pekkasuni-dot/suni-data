@@ -1,52 +1,144 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/pekkasuni-dot/suni-data/docs/sopimukset/autokartta/kohteet.schema.json",
-  "title": "Autokartta: nopeuskamerat ja levähdysalueet (suni.autokartta.kohteet/1)",
-  "description": "OSM:n nopeusvalvontakamerat, levähdysalueet ja huoltoalueet Suomessa pisteinä. Uusia kenttiä saa lisätä.",
+  "title": "Autokartta: nopeuskamerat, levähdysalueet ja huoltoasemat (suni.autokartta.kohteet/1)",
+  "description": "OSM:n nopeusvalvontakamerat, levähdysalueet, huoltoalueet ja huoltoasemat Suomessa pisteinä. Uusia kenttiä saa lisätä.",
   "type": "object",
-  "required": ["type", "schema", "attribution", "generated", "features"],
+  "required": [
+    "type",
+    "schema",
+    "attribution",
+    "generated",
+    "features"
+  ],
   "properties": {
-    "type": { "const": "FeatureCollection" },
-    "schema": { "const": "suni.autokartta.kohteet/1" },
-    "attribution": { "type": "string", "minLength": 1 },
-    "generated": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
-    "features": { "type": "array", "items": { "$ref": "#/$defs/kohde" } }
+    "type": {
+      "const": "FeatureCollection"
+    },
+    "schema": {
+      "const": "suni.autokartta.kohteet/1"
+    },
+    "attribution": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/kohde"
+      }
+    }
   },
   "$defs": {
     "kohde": {
       "type": "object",
-      "required": ["type", "id", "geometry", "properties"],
+      "required": [
+        "type",
+        "id",
+        "geometry",
+        "properties"
+      ],
       "properties": {
-        "type": { "const": "Feature" },
-        "id": { "type": "integer", "minimum": 1 },
+        "type": {
+          "const": "Feature"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
         "geometry": {
           "type": "object",
-          "required": ["type", "coordinates"],
+          "required": [
+            "type",
+            "coordinates"
+          ],
           "properties": {
-            "type": { "const": "Point" },
+            "type": {
+              "const": "Point"
+            },
             "coordinates": {
               "type": "array",
               "minItems": 2,
               "maxItems": 2,
               "prefixItems": [
-                { "type": "number", "minimum": 19, "maximum": 32 },
-                { "type": "number", "minimum": 59, "maximum": 71 }
+                {
+                  "type": "number",
+                  "minimum": 19,
+                  "maximum": 32
+                },
+                {
+                  "type": "number",
+                  "minimum": 59,
+                  "maximum": 71
+                }
               ]
             }
           }
         },
         "properties": {
           "type": "object",
-          "required": ["laji", "osm"],
+          "required": [
+            "laji",
+            "osm"
+          ],
           "properties": {
-            "laji": { "enum": ["nopeuskamera", "levahdysalue", "huoltoalue"] },
-            "osm": { "type": "string", "pattern": "^(node|way|relation)/[0-9]+$" },
-            "suunta": { "type": "integer", "minimum": 0, "maximum": 359 },
-            "nimi": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "laji": {
+              "enum": [
+                "nopeuskamera",
+                "levahdysalue",
+                "huoltoalue",
+                "huoltoasema"
+              ]
+            },
+            "osm": {
+              "type": "string",
+              "pattern": "^(node|way|relation)/[0-9]+$"
+            },
+            "suunta": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 359
+            },
+            "nimi": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
             "palvelut": {
               "type": "array",
               "uniqueItems": true,
-              "items": { "enum": ["wc", "polttoaine", "ruoka", "kahvila"] }
+              "items": {
+                "enum": [
+                  "wc",
+                  "polttoaine",
+                  "ruoka",
+                  "kahvila"
+                ]
+              }
+            },
+            "ajosuunta": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 359
+            },
+            "rajoitus": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 140
+            },
+            "ketju": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "aukiolo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
             }
           }
         }

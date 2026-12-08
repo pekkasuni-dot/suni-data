@@ -10,7 +10,7 @@ jota vasten tulosteet tarkistetaan ennen julkaisua.
 |---|---|---|---|
 | Eräkartat: kohteet, reitit, offline-paketit, korkeusdata | `erakartat-data` | `https://erakartat-data.suniapps.com/v1/` (liitetään) | `erakartat-*.yml` |
 
-| Autoilijan kartta: nopeuskamerat ja levähdysalueet (sopimus `suni.autokartta.kohteet/1`) | `autokartta-data` | `https://autokartta-data.suniapps.com/v1/` (liitetään) | `autokartta-kohteet.yml` |
+| Autoilijan kartta: nopeuskamerat, levähdysalueet ja huoltoasemat (sopimus `suni.autokartta.kohteet/1`) | `autokartta-data` | `https://autokartta-data.suniapps.com/v1/` (liitetään) | `autokartta-kohteet.yml` |
 | Aurora: pilvi- ja tuuliennusteet (sopimukset `suni.clouds/1`, `suni.wind/1`) | `aurora-data` | `https://data.suniapps.com/data/` | tehdään vielä revontulivahdissa; täällä vain `aurora-sopimus.yml` (tarkistus) |
 
 Auroran pilvi- ja tuuliennusteiden ketju siirretään tänne päätöksen 126 vaiheessa 2, kun Aurora lukee R2:ta ensin ja
